@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://wgrjkm5oh8cl"
+path="res://.godot/imported/nasr_accent.obj-d0ea237a921526a0947324300965cb70.mesh"
+
+[deps]
+
+files=["res://.godot/imported/nasr_accent.obj-d0ea237a921526a0947324300965cb70.mesh"]
+
+source_file="res://models/mesh/nasr_accent.obj"
+dest_files=["res://.godot/imported/nasr_accent.obj-d0ea237a921526a0947324300965cb70.mesh", "res://.godot/imported/nasr_accent.obj-d0ea237a921526a0947324300965cb70.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

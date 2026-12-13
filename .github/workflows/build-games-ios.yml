@@ -1,0 +1,115 @@
+name: Build Suqur Sama & Katiba 7 iOS IPAs
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-games-ios:
+    name: Build Unsigned iOS IPAs (Godot 4.7.2)
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    env:
+      GODOT_VERSION: "4.7.2"
+
+    steps:
+      - name: Checkout games repository
+        uses: actions/checkout@v4
+
+      - name: Download & install Godot 4.7.2-stable (macOS)
+        run: |
+          curl -fL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip" -o godot.zip
+          unzip -q godot.zip
+          mv Godot.app /Applications/Godot.app
+          rm -f godot.zip
+          /Applications/Godot.app/Contents/MacOS/Godot --version
+
+      - name: Download & install Godot 4.7.2 iOS Export Template
+        run: |
+          TPL_DIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TPL_DIR"
+          curl -fL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o templates.tpz
+          unzip -q -j templates.tpz "templates/ios.zip" "templates/version.txt" -d "$TPL_DIR"
+          rm -f templates.tpz
+          ls -lh "$TPL_DIR"
+
+      - name: Build Suqur Sama (صقور السماء) IPA
+        run: |
+          GODOT="/Applications/Godot.app/Contents/MacOS/Godot"
+          mkdir -p suqur_sama/build/ios
+          "$GODOT" --headless --path "$PWD/suqur_sama" --import || true
+          "$GODOT" --headless --path "$PWD/suqur_sama" --export-release "iOS" "$PWD/suqur_sama/build/ios/SuqurSama.xcodeproj"
+          ls -la suqur_sama/build/ios
+
+          cd suqur_sama/build/ios
+          PLIST="SuqurSama/SuqurSama-Info.plist"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName صقور السماء" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string صقور السماء" "$PLIST"
+          fi
+
+          xcodebuild build \
+            -project "SuqurSama.xcodeproj" \
+            -scheme "SuqurSama" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+          mkdir -p ipa_stage/Payload
+          cp -R "DerivedData/Build/Products/Release-iphoneos/SuqurSama.app" ipa_stage/Payload/
+          cd ipa_stage
+          zip -r -y "$GITHUB_WORKSPACE/SuqurSama-iOS.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/SuqurSama-iOS.ipa"
+
+      - name: Build Katiba 7 (الكتيبة السابعة) IPA
+        run: |
+          GODOT="/Applications/Godot.app/Contents/MacOS/Godot"
+          mkdir -p katiba/build/ios
+          "$GODOT" --headless --path "$PWD/katiba" --import || true
+          "$GODOT" --headless --path "$PWD/katiba" --export-release "iOS" "$PWD/katiba/build/ios/Katiba7.xcodeproj"
+          ls -la katiba/build/ios
+
+          cd katiba/build/ios
+          PLIST="Katiba7/Katiba7-Info.plist"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName الكتيبة السابعة" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string الكتيبة السابعة" "$PLIST"
+          fi
+
+          xcodebuild build \
+            -project "Katiba7.xcodeproj" \
+            -scheme "Katiba7" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+          mkdir -p ipa_stage/Payload
+          cp -R "DerivedData/Build/Products/Release-iphoneos/Katiba7.app" ipa_stage/Payload/
+          cd ipa_stage
+          zip -r -y "$GITHUB_WORKSPACE/Katiba7-iOS.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/Katiba7-iOS.ipa"
+
+      - name: Upload SuqurSama-iOS.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuqurSama-iOS-IPA
+          path: SuqurSama-iOS.ipa
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Katiba7-iOS.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Katiba7-iOS-IPA
+          path: Katiba7-iOS.ipa
+          retention-days: 30
+          if-no-files-found: error
