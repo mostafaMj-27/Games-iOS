@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'suqur_sama/**'
+      - 'katiba/**'
+      - '.github/workflows/build-games-ios.yml'
 
 jobs:
   build-games-ios:
