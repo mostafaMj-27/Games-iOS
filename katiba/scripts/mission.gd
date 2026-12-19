@@ -139,8 +139,8 @@ func _play_intro_cinema() -> void:
 	_cinema_cam.global_position = start_pos
 	_cinema_cam.look_at(look_pt)
 	_cinema_cam.make_current()
-	var ords := ["الأول", "الثاني", "الثالث", "الرابع"]
-	var ch_idx: int = clampi(int(data.get("chapter", 0)), 0, 3)
+	var ords: Array = Data.CH_ORD
+	var ch_idx: int = clampi(int(data.get("chapter", 0)), 0, ords.size() - 1)
 	var ch_txt := "الفصل %s  —  %s" % [ords[ch_idx], Data.CHAPTERS[ch_idx]]
 	var mode_tag := "تسلل فردي صامت" if data.get("solo", false) else ("مهمة تسلل صامت" if data.get("stealth", false) else ("حرب شاملة" if data.get("war", false) else ("عملية بحرية" if data.get("kind", "") == "port" else "عملية قتالية")))
 	var clock_str: String = str(data.get("clock", "05:40"))
@@ -214,6 +214,26 @@ func _begin_step(i: int, silent: bool) -> void:
 		_interact_prop()
 
 
+## أقرب مكان فاضي (ما فيه جدار أو صندوق) حول النقطة، عشان ما يطلع جندي داخل مبنى
+func free_spot(x: float, z: float) -> Vector2:
+	var space := level.get_world_3d().direct_space_state
+	var sh := CapsuleShape3D.new()
+	sh.radius = 0.4
+	sh.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.collision_mask = 1
+	for r in [0.0, 1.5, 3.0, 4.5, 6.0, 8.0, 10.0]:
+		var n := 1 if r == 0.0 else 10
+		for k in n:
+			var a := TAU * k / n
+			var p := Vector2(x + cos(a) * r, z + sin(a) * r)
+			q.transform = Transform3D(Basis(), Vector3(p.x, level.ground_y(p.x, p.y) + 1.15, p.y))
+			if space.intersect_shape(q, 1).is_empty():
+				return p
+	return Vector2(x, z)
+
+
 func _spawn_group(g: String) -> void:
 	var list: Array = []
 	for e in data.groups.get(g, []):
@@ -222,16 +242,18 @@ func _spawn_group(g: String) -> void:
 		var arch: String = String(e[4]) if e.size() > 4 else "normal"
 		s.setup(self, "enemy", e[2], "", arch)
 		s.group = g
-		var y := level.ground_y(e[0], e[1]) + (float(e[3]) if e.size() > 3 else 0.0) + 0.32
-		var to := player.global_position - Vector3(e[0], 0, e[1])
+		var yoff: float = float(e[3]) if e.size() > 3 else 0.0
+		var xz := Vector2(e[0], e[1]) if yoff > 0.0 else free_spot(e[0], e[1])
+		var y := level.ground_y(xz.x, xz.y) + yoff + 0.32
+		var to := player.global_position - Vector3(xz.x, 0, xz.y)
 		var base_face := atan2(-to.x, -to.z)
 		# في وضع الحراسة والتسلل: الحراس لا يحدّقون جميعاً في نقطة بداية اللاعب، بل ينظرون حول محيطهم بشكل طبيعي!
 		var face := base_face + (randf_range(-0.35, 0.35) if e[2] == "assault" else randf_range(-1.9, 1.9))
-		s.start(Vector3(e[0], y, e[1]), face)
+		s.start(Vector3(xz.x, y, xz.y), face)
 		soldiers.append(s)
 		list.append(s)
 		if arch == "boss":
-			hud.show_toast("الزعيم: «الثعلب» دخل الميدان!", 3.5)
+			hud.show_toast("الزعيم: %s دخل الميدان!" % data.get("boss_name", "«الثعلب»"), 3.5)
 	groups[g] = list
 
 
@@ -714,7 +736,7 @@ func on_death(s: Soldier, _head: bool) -> void:
 			if hud.radio_queue.is_empty() and hud.radio_left <= 0.0:
 				hud.radio([["enemy", "صاحبنا طاح! انبطحوا وخذوا ساتر وغطّوا النار!"]])
 	if s.archetype == "boss":
-		hud.show_toast("سقط «الثعلب»!", 3.5)
+		hud.show_toast("سقط %s!" % data.get("boss_name", "«الثعلب»"), 3.5)
 	elif s.archetype == "heavy":
 		hud.show_toast("تم القضاء على جندي مدرّع!", 1.8)
 	if randf() < 0.65:

@@ -3,7 +3,9 @@ extends Node
 ## وسائط للتجربة: m=رقم المهمة، step=خطوة، shot=مسار صورة، wait=ثواني، screen=home/campaign/brief/debrief،
 ## view=fp/tp، at=x,z,yaw,pitch، lite=1، touch=1، god=1
 
-const ORD := ["الأول", "الثاني", "الثالث", "الرابع"]
+const ORD := Data.CH_ORD
+const PER_PAGE := 5
+var camp_page := -1 # صفحة الفصول المعروضة (5 فصول بالصفحة)
 
 var ui: Control
 var mission: Mission
@@ -233,7 +235,18 @@ func _campaign() -> void:
 			Game.reached = Data.MISSIONS.size() - 1
 			Game.save_game()
 			_campaign(), Color(0.22, 0.42, 0.28), 18))
-	var tl := UI.label("الحملة (12 مرحلة)", 34, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	var pages := ceili(Data.CHAPTERS.size() / float(PER_PAGE))
+	if camp_page < 0: # افتح على صفحة آخر مرحلة وصلها اللاعب
+		camp_page = clampi(int(Data.mission(Game.reached).chapter) / PER_PAGE, 0, pages - 1)
+	if pages > 1:
+		for pg in pages:
+			var lo := pg * PER_PAGE
+			var hi := mini(lo + PER_PAGE, Data.CHAPTERS.size())
+			var pb := UI.button("الفصول %d-%d" % [lo + 1, hi], func():
+				camp_page = pg
+				_campaign(), UI.GOLD if pg == camp_page else UI.PANEL, 18)
+			top.add_child(pb)
+	var tl := UI.label("الحملة (%d مرحلة)" % Data.MISSIONS.size(), 34, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(tl)
 	v.add_child(top)
@@ -242,7 +255,7 @@ func _campaign() -> void:
 	cols.add_theme_constant_override("separation", 10)
 	cols.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	v.add_child(cols)
-	for ch in Data.CHAPTERS.size():
+	for ch in range(camp_page * PER_PAGE, mini((camp_page + 1) * PER_PAGE, Data.CHAPTERS.size())):
 		var col := VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 8)
@@ -434,7 +447,8 @@ func _debrief(i: int, r: Dictionary) -> void:
 	var s: Dictionary = r.stats
 	var acc := float(s.hits) / maxf(1.0, s.shots)
 	var stars := 1 + (1 if acc >= 0.3 else 0) + (1 if s.heads >= 3 else 0)
-	Game.complete(i, stars)
+	if not (args.has("auto") or args.has("god")): # تجارب الاختبار ما تلمس حفظ اللاعب
+		Game.complete(i, stars)
 	var m := Data.mission(i)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.65)
